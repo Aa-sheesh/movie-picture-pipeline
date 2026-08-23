@@ -8,6 +8,8 @@ flask = "*"
 uwsgi = "*"
 flask-cors = "*"
 pytest = "*"
+flake8 = "*"
+six = "*"
 
 [dev-packages]
 black = "*"
