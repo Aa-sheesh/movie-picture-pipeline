@@ -5,11 +5,11 @@ name = "pypi"
 
 [packages]
 flask = "*"
-uwsgi = "*"
+gunicorn = "*"
 flask-cors = "*"
-pytest = "*"
 
 [dev-packages]
+pytest = "*"
 black = "*"
 flake8 = "*"
 coverage = "*"
