@@ -28,7 +28,7 @@ jobs:
         working-directory: starter/backend
         run: |
           pip install pipenv
-          pipenv install
+          pipenv install --dev
 
       - name: Run linting
         working-directory: starter/backend
@@ -50,7 +50,7 @@ jobs:
         working-directory: starter/backend
         run: |
           pip install pipenv
-          pipenv install
+          pipenv install --dev
 
       - name: Run tests
         working-directory: starter/backend
