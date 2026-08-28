@@ -8,8 +8,9 @@ RUN adduser -u 1000 -D app
 RUN apk update && apk add --no-cache \
   gcc \
   musl-dev \
+  linux-headers \
   && rm -rf /var/cache/apk/*
-
+  
 COPY Pipfile* ./
 
 RUN pip install pipenv && \
