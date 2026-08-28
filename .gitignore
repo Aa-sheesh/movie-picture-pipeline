@@ -1,0 +1,8 @@
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+
+# AWS IAM authenticator
+setup/aws-iam-authenticator
