@@ -1,16 +1,16 @@
-FROM public.ecr.aws/docker/library/python:3.10-alpine
+FROM python:3.10-slim
+
 ENV FLASK_RUN_HOST=0.0.0.0
 
 WORKDIR /app
 
-RUN adduser -u 1000 -D app
+RUN adduser --uid 1000 app
 
-RUN apk update && apk add --no-cache \
-  gcc \
-  musl-dev \
-  linux-headers \
-  && rm -rf /var/cache/apk/*
-  
+RUN apt-get update && apt-get install -y \
+    gcc \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY Pipfile* ./
 
 RUN pip install pipenv && \
