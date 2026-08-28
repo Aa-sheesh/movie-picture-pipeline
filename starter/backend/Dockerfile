@@ -14,12 +14,12 @@ RUN apt-get update && apt-get install -y \
 COPY Pipfile* ./
 
 RUN pip install pipenv && \
-  pipenv install --system --deploy --ignore-pipfile
+    pipenv install --system --deploy --ignore-pipfile
 
-COPY . .
+COPY . /app/backend
 
 RUN chown -R app:app /app
 
 USER app
 
-CMD ["gunicorn", "-b", "0.0.0.0:5000", "__init__:app"]
+CMD ["gunicorn", "-b", "0.0.0.0:5000", "backend:app"]
