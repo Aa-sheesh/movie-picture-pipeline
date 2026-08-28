@@ -3,86 +3,135 @@ name: Backend Continuous Deployment
 on:
   push:
     branches: [main]
-    # paths:
-    #   - 'starter/backend/**'
+    paths:
+      - 'starter/backend/**'
+      - '.github/workflows/backend-cd.yaml'
   workflow_dispatch:
+
+env:
+  AWS_REGION: us-east-1
 
 jobs:
   lint:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-      
+
       - name: Setup Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
           python-version: '3.10'
-      
+
       - name: Install dependencies
-        run: cd starter/backend && pip install pipenv && pipenv install
-      
+        working-directory: starter/backend
+        run: |
+          pip install pipenv
+          pipenv install
+
       - name: Run linting
-        run: cd starter/backend && pipenv run lint || true
+        working-directory: starter/backend
+        run: pipenv run lint
 
   test:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-      
+
       - name: Setup Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
           python-version: '3.10'
-      
+
       - name: Install dependencies
-        run: cd starter/backend && pip install pipenv && pipenv install
-      
+        working-directory: starter/backend
+        run: |
+          pip install pipenv
+          pipenv install
+
       - name: Run tests
-        run: cd starter/backend && pipenv run test
+        working-directory: starter/backend
+        run: pipenv run test
 
   build:
     needs: [lint, test]
     runs-on: ubuntu-latest
+
     outputs:
-      image-uri: 266700343329.dkr.ecr.us-east-1.amazonaws.com/backend:${{ github.sha }}
+      image-uri: ${{ steps.image.outputs.image-uri }}
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-      
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
       - name: Build Docker image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: backend
+          IMAGE_TAG: ${{ github.sha }}
         run: |
           cd starter/backend
-          docker build --tag 266700343329.dkr.ecr.us-east-1.amazonaws.com/backend:${{ github.sha }} .
+          docker build \
+            --tag $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG \
+            .
+
+      - name: Push image to ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: backend
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+
+      - name: Save image URI
+        id: image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          echo "image-uri=$ECR_REGISTRY/backend:${{ github.sha }}" >> "$GITHUB_OUTPUT"
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-      
+
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v2
+        uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
-      
-      - name: Login to Amazon ECR
-        uses: aws-actions/amazon-ecr-login@v2
-      
-      - name: Push image to ECR
-        run: |
-          docker push ${{ needs.build.outputs.image-uri }}
-      
+          aws-region: ${{ env.AWS_REGION }}
+
       - name: Update kubeconfig
         run: |
-          aws eks update-kubeconfig --name cluster --region us-east-1
-      
+          aws eks update-kubeconfig \
+            --name cluster \
+            --region ${{ env.AWS_REGION }}
+
       - name: Deploy to Kubernetes
         run: |
           cd starter/backend/k8s
           kustomize edit set image backend=${{ needs.build.outputs.image-uri }}
           kustomize build | kubectl apply -f -
+
+      - name: Verify deployment
+        run: |
+          kubectl rollout status deployment/backend
+          kubectl get all
