@@ -22,4 +22,4 @@ RUN chown -R app:app /app
 
 USER app
 
-CMD ["gunicorn", "-b", "0.0.0.0:5000", "app:app"]
+CMD ["gunicorn", "-b", "0.0.0.0:5000", "movies.movies_api:app"]
